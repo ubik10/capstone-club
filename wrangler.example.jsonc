@@ -1,0 +1,16 @@
+{
+  "name": "capstone-club-votes",
+  "main": "public-api/worker.mjs",
+  "compatibility_date": "2026-12-10",
+  "vars": {
+    "PAGES_ORIGIN": "https://ubik10.github.io"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "capstone-club-votes",
+      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+      "migrations_dir": "drizzle"
+    }
+  ]
+}
