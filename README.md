@@ -32,3 +32,9 @@ GitHub Pages serves the public interface. A separate Worker and D1 database stor
 5. Push to `main` or run **Publish Capstone Club** from the Actions tab. Use the URL from the successful deployment when sharing with students.
 
 Run `CAPSTONE_API_URL=https://your-worker.workers.dev/api/board npm run build:pages` to build the static files locally in `dist/pages`.
+
+### Deploy the API from GitHub Actions
+
+1. Add an account-scoped Cloudflare API token as the Actions secret `CLOUDFLARE_API_TOKEN`. The token needs Workers Scripts and D1 write permissions. Add the Cloudflare account ID as the Actions variable `CLOUDFLARE_ACCOUNT_ID`.
+2. Run **Deploy live voting API** on `main`. The workflow creates or reuses the database, applies migrations, deploys the Worker and verifies it responds to the GitHub Pages origin.
+3. Copy the API URL from the successful run summary into the Actions variable `CAPSTONE_API_URL`. Run **Publish Capstone Club** after selecting GitHub Actions as the Pages publishing source.

@@ -1,0 +1,49 @@
+name: Deploy live voting API
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: capstone-voting-api
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build and test voting
+        run: npm run build && npm test
+      - name: Configure the voting database
+        run: node public-api/configure-deployment.mjs
+      - name: Apply voting database migrations
+        run: npx --yes wrangler@4 d1 migrations apply DB --remote
+      - name: Deploy the Worker
+        id: deploy
+        run: |
+          set -o pipefail
+          npx --yes wrangler@4 deploy | tee "$RUNNER_TEMP/capstone-worker.log"
+          worker_url="$(grep -Eo 'https://[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev' "$RUNNER_TEMP/capstone-worker.log" | head -n 1)"
+          test -n "$worker_url"
+          printf 'api_url=%s/api/board\n' "$worker_url" >> "$GITHUB_OUTPUT"
+      - name: Verify Pages can read the live board
+        env:
+          CAPSTONE_API_URL: ${{ steps.deploy.outputs.api_url }}
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 15 \
+            -D "$RUNNER_TEMP/capstone-api.headers" \
+            -H 'Origin: https://ubik10.github.io' "$CAPSTONE_API_URL" \
+            -o "$RUNNER_TEMP/capstone-api.json"
+          grep -i -q '^access-control-allow-origin: https://ubik10\.github\.io' "$RUNNER_TEMP/capstone-api.headers"
+          node -e 'const board = require(process.argv[1]); if (!board.counts || Array.isArray(board.counts) || typeof board.counts !== "object" || board.mine !== null) process.exit(1)' "$RUNNER_TEMP/capstone-api.json"
+          printf 'Voting API: %s\n' "$CAPSTONE_API_URL" >> "$GITHUB_STEP_SUMMARY"
